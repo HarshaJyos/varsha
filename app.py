@@ -44,23 +44,15 @@ Prerequisites
 import glob
 import os
 import warnings
-import textract
-import requests
 from flask import (Flask,session, g, json, Blueprint,flash, jsonify, redirect, render_template, request,
                    url_for, send_from_directory)
-from gensim.summarization import summarize
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.neighbors import NearestNeighbors
-from werkzeug import secure_filename
-
-import pdf2txt as pdf
-import PyPDF2
+from werkzeug.utils import secure_filename
 
 import screen
 import search
 import hashlib
-
-warnings.filterwarnings(action='ignore', category=UserWarning, module='gensim')
 
 app = Flask(__name__)
 

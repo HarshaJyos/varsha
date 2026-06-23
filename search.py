@@ -2,22 +2,25 @@
 import glob
 import os
 import warnings
-import textract
-import requests
+import docx2txt
+import pypdf
+import nltk
 from flask import (Flask, json, Blueprint, jsonify, redirect, render_template, request,
                    url_for)
-from gensim.summarization import summarize
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.neighbors import NearestNeighbors
-from werkzeug import secure_filename
+from werkzeug.utils import secure_filename
 
-import pdf2txt as pdf
-import PyPDF2
+# Download NLTK requirements automatically if needed
+for res in ['punkt', 'punkt_tab', 'stopwords', 'wordnet', 'omw-1.4']:
+    try:
+        nltk.download(res, quiet=True)
+    except Exception as e:
+        print(f"Error downloading NLTK resource {res}: {e}")
 
+from autocorrect import Speller
+spell = Speller(lang='en')
 
-from autocorrect import spell
-
-warnings.filterwarnings(action='ignore', category=UserWarning, module='gensim')
 
 app = Flask(__name__)
 
@@ -43,7 +46,6 @@ import re, string, unicodedata
 import nltk
 import contractions
 import inflect
-from bs4 import BeautifulSoup
 from nltk import word_tokenize, sent_tokenize
 from nltk.corpus import stopwords
 from nltk.stem import LancasterStemmer, WordNetLemmatizer
@@ -121,10 +123,29 @@ def normalize(words):
     words = stem_words(words)
     words = lemmatize_verbs(words)
     return words
-def getfilepath(loc):
-    temp = str(loc)
+def extract_text_from_doc(file_path):
+    try:
+        import win32com.client
+        import pythoncom
+        pythoncom.CoInitialize()
+        word = win32com.client.Dispatch("Word.Application")
+        word.Visible = False
+        abs_path = os.path.abspath(file_path)
+        doc = word.Documents.Open(abs_path)
+        text = doc.Content.Text
+        doc.Close()
+        word.Quit()
+        return text
+    except Exception as e:
+        print(f"Could not read .doc file {file_path} using win32com: {e}")
+        return f"Extraction failed for legacy Word doc. Please convert to docx. Error: {e}"
+
+
+def getfilepath(loc, resumes_dir):
+    temp = os.path.relpath(loc, start=resumes_dir)
     temp = temp.replace('\\', '/')
     return temp
+
 
 def res(jobfile):
     Final_Array = []
@@ -179,111 +200,72 @@ def res(jobfile):
                 result = i
         return result
     
-    app.config['UPLOAD_FOLDER'] = 'Original_Resumes/'
-    app.config['ALLOWED_EXTENSIONS'] = set(['txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif'])
-
-    def allowed_file(filename):
-        return '.' in filename and \
-            filename.rsplit('.', 1)[1] in app.config['ALLOWED_EXTENSIONS']
-
-
-
-
+    APP_ROOT = os.path.dirname(os.path.abspath(__file__))
+    resumes_dir = os.path.join(APP_ROOT, 'Original_Resumes')
 
     Resume_Vector = []
     Ordered_list_Resume = []
-    Ordered_list_Resume_Score = []
     LIST_OF_FILES = []
     LIST_OF_FILES_PDF = []
     LIST_OF_FILES_DOC = []
     LIST_OF_FILES_DOCX = []
     Resumes_File_Names = []
     Resumes = []
-    Temp_pdf = ''
-    os.chdir('./Original_Resumes')
-    for file in glob.glob('**/*.pdf', recursive=True):
-        LIST_OF_FILES_PDF.append(file)
-    for file in glob.glob('**/*.doc', recursive=True):
-        LIST_OF_FILES_DOC.append(file)
-    for file in glob.glob('**/*.docx', recursive=True):
-        LIST_OF_FILES_DOCX.append(file)
+    
+    # Gather PDF, DOC, and DOCX files recursively
+    LIST_OF_FILES_PDF = glob.glob(os.path.join(resumes_dir, '**/*.pdf'), recursive=True)
+    LIST_OF_FILES_DOC = glob.glob(os.path.join(resumes_dir, '**/*.doc'), recursive=True)
+    LIST_OF_FILES_DOCX = glob.glob(os.path.join(resumes_dir, '**/*.docx'), recursive=True)
 
     LIST_OF_FILES = LIST_OF_FILES_DOC + LIST_OF_FILES_DOCX + LIST_OF_FILES_PDF
-    # LIST_OF_FILES.remove("antiword.exe")
     print("This is LIST OF FILES")
     print(LIST_OF_FILES)
 
-    # print("Total Files to Parse\t" , len(LIST_OF_PDF_FILES))
     print("####### PARSING ########")
-    for nooo,i in enumerate(LIST_OF_FILES):
+    for nooo, i in enumerate(LIST_OF_FILES):
         Ordered_list_Resume.append(i)
         Temp = i.split(".")
-        if Temp[1] == "pdf" or Temp[1] == "Pdf" or Temp[1] == "PDF":
+        ext = Temp[-1].lower()
+        
+        if ext == "pdf":
             try:
-                print("This is PDF" , nooo)
-                with open(i,'rb') as pdf_file:
-                    read_pdf = PyPDF2.PdfFileReader(pdf_file)
-                    # page = read_pdf.getPage(0)
-                    # page_content = page.extractText()
-                    # Resumes.extend(Temp_pdf)
-
-                    number_of_pages = read_pdf.getNumPages()
+                print("This is PDF", nooo)
+                temp_pdf_text = ""
+                with open(i, 'rb') as pdf_file:
+                    read_pdf = pypdf.PdfReader(pdf_file)
+                    number_of_pages = len(read_pdf.pages)
                     for page_number in range(number_of_pages): 
-
-                        page = read_pdf.getPage(page_number)
-                        page_content = page.extractText()
-                        page_content = page_content.replace('\n', ' ')
-                        # page_content.replace("\r", "")
-                        Temp_pdf = Temp_pdf + str(page_content)
-                        # Temp_pdf.append(page_content)
-                        # print(Temp_pdf)
-                    Resumes.extend([Temp_pdf])
-                    Temp_pdf = ''
-                    Resumes_File_Names.append(i)
-                    # f = open(str(i)+str("+") , 'w')
-                    # f.write(page_content)
-                    # f.close()
-            except Exception as e: print(e)
-        if Temp[1] == "doc" or Temp[1] == "Doc" or Temp[1] == "DOC":
-            print("This is DOC" , i)
-                    
-            try:
-                a = textract.process(i)
-                a = a.replace(b'\n',  b' ')
-                a = a.replace(b'\r',  b' ')
-                b = str(a)
-                c = [b]
-                Resumes.extend(c)
+                        page = read_pdf.pages[page_number]
+                        page_content = page.extract_text()
+                        if page_content:
+                            page_content = page_content.replace('\n', ' ')
+                            temp_pdf_text += page_content
+                Resumes.append(temp_pdf_text)
                 Resumes_File_Names.append(i)
-            except Exception as e: print(e)
+            except Exception as e:
+                print(e)
                 
-                    
-        if Temp[1] == "docx" or Temp[1] == "Docx" or Temp[1] == "DOCX":
-            print("This is DOCX" , i)
+        elif ext == "doc":
+            print("This is DOC", i)
             try:
-                a = textract.process(i)
-                a = a.replace(b'\n',  b' ')
-                a = a.replace(b'\r',  b' ')
-                b = str(a)
-                c = [b]
-                Resumes.extend(c)
+                text = extract_text_from_doc(i)
+                text = text.replace('\n', ' ').replace('\r', ' ')
+                Resumes.append(text)
                 Resumes_File_Names.append(i)
-            except Exception as e: print(e)
-        # Resumes.extend(textract.process(i))
-        if Temp[1] == "ex" or Temp[1] == "Exe" or Temp[1] == "EXE":
-            # print("This is EXE" , i)
-            pass
+            except Exception as e:
+                print(e)
+                
+        elif ext == "docx":
+            print("This is DOCX", i)
+            try:
+                text = docx2txt.process(i)
+                text = text.replace('\n', ' ').replace('\r', ' ')
+                Resumes.append(text)
+                Resumes_File_Names.append(i)
+            except Exception as e:
+                print(e)
 
-
-    # print("This is length of Resume Vector : " , len(Resumes))
-    # # # print(Resumes[1][0:10])
-    # for m , i in enumerate(Resumes):
-    #     print("This is m : " , m , i[0][0:100])
-    #     print("#######################################################################")
-
-
-
-    for m,i in enumerate(Resumes):
+    for m, i in enumerate(Resumes):
         Resumes[m] = nltk.word_tokenize(Resumes[m])
         Resumes[m] = normalize(Resumes[m])
         Resumes[m] = ' '.join(map(str, Resumes[m]))
@@ -291,18 +273,9 @@ def res(jobfile):
     jobfile = nltk.word_tokenize(jobfile)
     jobfile = normalize(jobfile)
     jobfile = ' '.join(map(str, jobfile))
-    # Resumes2 = np.array(Resumes)
 
-    # Resumes2 = Resumes2.ravel()
-
-    # print(len(Resumes))
-
-    # Resumes = ['microsoft is dumb' , 'google is awesome' , 'facebook is cheater']
-    print("This is len Resumes : " , len(Resumes))
-    os.chdir('../')
-        
+    print("This is len Resumes : ", len(Resumes))
     print("#############################################################")
-    # a = input("Enter String to Search : ")
     print("\n\n")
     print("Printing Scores of all Resumes...")
     print("\n")
@@ -310,34 +283,21 @@ def res(jobfile):
     print("\n")
     print("Printing 1 Best Result.....")
     print("\n")
-    print (result)
+    print(result)
     print("\n\n")
     print("#########################################################")
-    print("#########################################################")
-    print("#########################################################")
-    print("#########################################################")
-    print("\n\n")
     print(Final_Array)
-    print("This is len Final_Array : " , len(Final_Array))
+    print("This is len Final_Array : ", len(Final_Array))
     print(Resumes_File_Names)
-    print("This is len Ordered_list_Resume : " , len(Resumes_File_Names))
-    Ordered_list_Resume = Ordered_list_Resume[1:]
-    # print(Ordered_list_Resume)
+    print("This is len Resumes_File_Names : ", len(Resumes_File_Names))
 
-    Z = [x for _,x in sorted(zip(Final_Array,Resumes_File_Names) , reverse=True)]
+    Z = [x for _, x in sorted(zip(Final_Array, Resumes_File_Names), reverse=True)]
     flask_return = []
-    # for n,i in enumerate(Z):
-    #     print("Rankkkkk\t" , n+1, ":\t" , i)
 
-    for n,i in enumerate(Z):
-        # print("Rank\t" , n+1, ":\t" , i)
-        # flask_return.append(str("Rank\t" , n+1, ":\t" , i))
-        name = getfilepath(i)
-        #name = name.split('.')[0]
+    for n, i in enumerate(Z):
+        name = getfilepath(i, resumes_dir)
         rank = n
         res = ResultElement(rank, name)
         flask_return.append(res)
-        # res.printresult()
-        # print(f"Rank{res.rank+1} :\t {res.filename}")
     return flask_return
 
