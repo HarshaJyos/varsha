@@ -3,14 +3,14 @@
   
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="AI based Resume screening">
-<meta name="author" content="CodeByte!">
+<meta name="author" content="Varsha">
 
 
 <link rel="shortcut icon" href="" type="image/x-icon">
 
 
 
-  <title>CodeByte</title>
+  <title>Varsha</title>
   
 <link rel="stylesheet" href="./static/paper.css">
 <link rel="stylesheet" href="./static/demo.css">
@@ -119,6 +119,15 @@ function resetResult(){
     <div class="sm-12 md-8 col">
       <div class="paper">
 
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}
+              <div class="alert alert-success">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
      {% if not session.logged_in %}
      <a href="{{ url_for('login') }}">log in</a>
      {% else %}
@@ -130,8 +139,8 @@ function resetResult(){
         <div class="demo-title">
           <div class="row flex-center">
             <div class="text-center">
-              <h1>CodeByte</h1>
-              <h3>The automatic resume scruitny system</h3>
+              <h1>Varsha</h1>
+              <h3>The automatic resume scrutiny system</h3>
             </div>
           </div>        </div>
         <div class="to-top">
@@ -196,10 +205,26 @@ function resetResult(){
 {% endif %}
 
     </div>
+
+{% if session.logged_in %}
+    <div class="paper">
+      <h3 class="sidebar-title" style="text-align:center">
+        Upload Resumes
+      </h3>
+      <form action="/upload" method="POST" enctype="multipart/form-data">
+        <p>Select file(s) for Normal or Bulk Upload (PDF, DOCX, DOC):</p>
+        <div class="form-group">
+          <input type="file" name="resumes" id="resumes" multiple class="form-control" style="width: 100%;">
+        </div>
+        <br>
+        <button type="submit" class="paper-btn btn-primary" style="width: 100%;">Upload & Scan</button>
+      </form>
+    </div>
+{% endif %}
     
     <div class="paper">
       <div class="row flex-center">
-        <p>Made with 💛 @ <italic>CodeByte</italic>!</p>
+        <p>Made with 💛 @ <italic>Varsha</italic>!</p>
       </div>
     </div>
 </div>

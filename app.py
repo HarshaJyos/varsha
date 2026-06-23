@@ -67,7 +67,11 @@ app.config.update(dict(
 
 
 app.config['UPLOAD_FOLDER'] = 'Original_Resumes/'
-app.config['ALLOWED_EXTENSIONS'] = set(['txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif'])
+app.config['ALLOWED_EXTENSIONS'] = set(['txt', 'pdf', 'doc', 'docx', 'png', 'jpg', 'jpeg', 'gif'])
+
+def allowed_file(filename):
+    return '.' in filename and \
+           filename.rsplit('.', 1)[1].lower() in app.config['ALLOWED_EXTENSIONS']
 
 class jd:
     def __init__(self, name):
@@ -76,6 +80,7 @@ class jd:
 def getfilepath(loc):
     temp = str(loc).split('\\')
     return temp[-1]
+
     
 
 
@@ -99,6 +104,38 @@ def logout():
     session.pop('logged_in', None)
     flash('You were logged out')
     return redirect(url_for('home'))
+
+
+@app.route('/upload', methods=['POST'])
+def upload_files():
+    if not session.get('logged_in'):
+        flash('You must be logged in to upload files.')
+        return redirect(url_for('login'))
+        
+    if 'resumes' not in request.files:
+        flash('No file part in the request.')
+        return redirect(url_for('home'))
+        
+    files = request.files.getlist('resumes')
+    upload_dir = os.path.join(app.root_path, 'Original_Resumes', 'uploads')
+    os.makedirs(upload_dir, exist_ok=True)
+    
+    saved_count = 0
+    for file in files:
+        if file.filename == '':
+            continue
+        if file and allowed_file(file.filename):
+            filename = secure_filename(file.filename)
+            file.save(os.path.join(upload_dir, filename))
+            saved_count += 1
+            
+    if saved_count > 0:
+        flash(f'Successfully uploaded {saved_count} resume(s)!')
+    else:
+        flash('No valid files uploaded. Please upload PDF, DOCX, or DOC formats.')
+        
+    return redirect(url_for('home'))
+
 
 
 @app.route('/')

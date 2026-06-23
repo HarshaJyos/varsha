@@ -3,14 +3,14 @@
   
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="AI based Resume screening">
-<meta name="author" content="CodeByte!">
+<meta name="author" content="Varsha">
 
 
 <link rel="shortcut icon" href="" type="image/x-icon">
 
 
 
-  <title>CodeByte</title>
+  <title>Varsha</title>
   
 <link rel="stylesheet" href="./static/paper.css">
 <link rel="stylesheet" href="./static/demo.css">
@@ -112,11 +112,20 @@ function resetResult(){
   <div id="top" class="row site">
     <div class="sm-12 md-8 col">
       <div class="paper">
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}
+              <div class="alert alert-success">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
         <div class="demo-title">
           <div class="row flex-center">
             <div class="text-center">
-              <h1>CodeByte</h1>
-              <h3>The automatic resume scruitny system</h3>
+              <h1>Varsha</h1>
+              <h3>The automatic resume scrutiny system</h3>
             </div>
           </div>
         </div>
@@ -163,11 +172,11 @@ function resetResult(){
     
     <div class="paper">
       <h3 class="sidebar-title" style="text-align:center">
-        CodeByte
+        Varsha
       </h3>
       
           <div class="row flex-center">
-              <p>  Rainamaker is a app to help employers by analysing resumes and CVs, surfacing candidates that best match the position and filtering out those who don't.
+              <p>  Varsha is an app to help employers by analysing resumes and CVs, surfacing candidates that best match the position and filtering out those who don't.
               </p> 
               <p>Uses recommendation engine techniques such as KNN, content based filtering for fuzzy matching job description with multiple resumes.
                 </p>
@@ -177,7 +186,7 @@ function resetResult(){
     
     <div class="paper">
       <div class="row flex-center">
-        <p>Made with 💛 @ <italic>CodeByte</italic>!</p>
+        <p>Made with 💛 @ <italic>Varsha</italic>!</p>
       </div>
     </div>
 </div>
